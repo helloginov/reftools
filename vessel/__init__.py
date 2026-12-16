@@ -59,6 +59,13 @@ class Trace:
             crop_tail (bool): If True, the trace will be cropped at the minimum poloidal flux.
         """
 
+        if not (r_grid[0] <= loc[0] <= r_grid[-1]):
+            warnings.warn(f"loc[0] = {loc[0]} is out of bounds of r_grid [{r_grid[0]}, {r_grid[-1]}]"
+                          "The biginning of the trace will contain NaN values", category=RuntimeWarning)
+        if not (z_grid[0] <= loc[1] <= z_grid[-1]):
+            warnings.warn(f"loc[1] = {loc[1]} is out of bounds of z_grid [{z_grid[0]}, {z_grid[-1]}]"
+                          "The biginning of the trace will contain NaN values", category=RuntimeWarning)
+
         R_2Dgrid, Z_2Dgrid = np.meshgrid(r_grid, z_grid, indexing='ij')
 
         # задание луча в координатах (R, Z)                 с запасом в двое длиннее
@@ -79,12 +86,13 @@ class Trace:
         if psi_profile is not None:
             self._psi = self.interpolate_on_trace(r_grid, z_grid, psi_profile)
 
-            # долой часть луча, идущую после минимума полоидального потока
-            if crop_tail:
-                self.crop_tail()
+        # если появились артефакты в виде отрицательных значений, то зануляем их
+        self._psi[self._psi < 0] = 0.0
+        self._rho = np.sqrt(self._psi)  # нормированная полярная координата, rho = sqrt(psi)
 
-            # если появились артефакты в виде отрицательных значений, то зануляем их
-            self._psi[self._psi < 0] = 0.0
+        # долой часть луча, идущую после минимума полоидального потока
+        if crop_tail:
+            self.crop_tail()
 
         # задание луча в кординатах расстояния от антенны
         if need_dist:
@@ -132,6 +140,7 @@ class Trace:
         trace._z = self._z[condition]
         try:
             trace._psi = self._psi[condition]
+            trace._rho = self._rho[condition]
         except AttributeError:
             pass
         try:
@@ -149,6 +158,15 @@ class Trace:
             pass
 
         return trace
+
+
+    def add_attribute(self, name: str, value):
+        """Create or update an attribute on this Trace instance."""
+        if not isinstance(name, str):
+            raise TypeError("Attribute name must be a string")
+        if getattr(self, name, None) is not None:
+           raise ValueError(f"Attribute '{name}' already exists")
+        setattr(self, name, value)
     
 
     def crop_tail(self, end_idx: int = None):
@@ -157,11 +175,10 @@ class Trace:
 
         Args:
             end_idx (int, optional): The index up to which the trace should be kept. 
-                If None, the trace is cropped at the first occurrence of the minimum poloidal flux 
-                where `self._psi > 0.0`. Defaults to None.
+                If None, the trace is cropped at the first occurrence of the minimum poloidal flux. Defaults to None.
         """
         if (end_idx is None) and (hasattr(self, '_psi')):
-            end_idx = self._psi[self._psi > 0.0].argmin()
+            end_idx = np.nanargmin(self._psi)
         elif end_idx is None:
             return
         self.cut(condition=(np.arange(len(self._r)) <= end_idx), inplace=True)
@@ -184,7 +201,9 @@ class Trace:
             points=(r_grid, z_grid),
             values=profile2d,
             xi=(self._r, self._z),
-            method=method
+            method=method,
+            bounds_error=False,
+            fill_value=np.nan
         )
 
 
@@ -222,6 +241,8 @@ class Trace:
     def dist(self):     return self._dist
     @property
     def psi(self):      return self._psi
+    @property
+    def rho(self):      return self._rho
     @property
     def b_full(self):   return np.sqrt(self._b_tor**2 + self._b_pol**2)
     @property
@@ -562,7 +583,7 @@ class Vessel:
             maxis_mfield_value=eqdsk.bcentr,
             b_toroid_profile=b_tor,
             b_poloid_profile=b_pol,
-            vessel_shape=np.vstack((eqdsk.rlim, eqdsk.zlim)) / 100,
+            vessel_shape=np.vstack((eqdsk.rlim, eqdsk.zlim)),
             separatrix=np.vstack((eqdsk.rbdry, eqdsk.zbdry))
             )            
        
