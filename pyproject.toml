@@ -1,7 +1,7 @@
 [project]
-name = "vessel"
-version = "3.0.1"
-description = "A library for interpolating plasma parameters to a given diagnostic linear beam"
+name = "reftools"
+version = "0.0.1"
+description = "A set of basic reflectometry diagnostic modules for visualizing, calculating and analyzing reflectometry data."
 authors = [
     { name="Artyom Loginov", email="loginov.artem@phystech.edu" }
 ]
@@ -16,12 +16,19 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/helloginov/vessel.git"
+Homepage = "https://github.com/helloginov/reftools.git"
 
 [build-system]
 requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
+pythonpath = ["src"]

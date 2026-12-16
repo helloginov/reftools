@@ -3,7 +3,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 
-from vessel import Vessel, Trace
+from reftools.vessel import Vessel, Trace
 
 class TestVessel(unittest.TestCase):
     
